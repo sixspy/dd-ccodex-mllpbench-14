@@ -16,16 +16,45 @@
         profile: null,
         error: "",
         refreshTick: 0,
+        health: null,
+        healthTimer: null,
       };
     },
     mounted: function () {
       if (window.MllpApi.getToken()) {
         this.bootstrap();
       }
+      this.pollHealth();
+      this.healthTimer = setInterval(this.pollHealth, 3000);
+    },
+    beforeUnmount: function () {
+      if (this.healthTimer) {
+        clearInterval(this.healthTimer);
+      }
+    },
+    computed: {
+      healthLamp: function () {
+        if (!this.health) {
+          return { cls: "lamp unknown", label: "健康灯 · 探测中" };
+        }
+        if (this.health.lamp === "red") {
+          return { cls: "lamp red", label: "健康灯 · 爆深熔断" };
+        }
+        if (this.health.lamp === "amber") {
+          return { cls: "lamp amber", label: "健康灯 · 逼近软阈" };
+        }
+        return { cls: "lamp green", label: "健康灯 · 在途正常" };
+      },
     },
     methods: {
       fmtIssues: function (issues) {
         return window.MllpFmt.formatIssues(issues);
+      },
+      pollHealth: async function () {
+        const res = await window.MllpApi.health();
+        if (res.status === 200) {
+          this.health = res.data;
+        }
       },
       bootstrap: async function () {
         const res = await window.MllpApi.me();
@@ -61,9 +90,14 @@
           <h1>MLLPBench 医院接口机</h1>
           <p class="muted">HL7 v2 · MLLP 0x0B/0x1C0x0D · 消息落地册与拒收廊</p>
         </div>
-        <div v-if="profile" class="user-chip">
-          {{ profile.display_name }}
-          <button class="link" @click="logout">退出</button>
+        <div class="topbar-right">
+          <span v-if="profile" :class="healthLamp.cls" :title="health ? '在途深度 ' + health.depth + ' / 硬上限 ' + health.hard_limit : ''">
+            <i class="lamp-dot"></i>{{ healthLamp.label }}
+          </span>
+          <div v-if="profile" class="user-chip">
+            {{ profile.display_name }}
+            <button class="link" @click="logout">退出</button>
+          </div>
         </div>
       </header>
       <div v-if="!profile" class="login-card panel">

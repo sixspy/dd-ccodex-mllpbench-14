@@ -73,6 +73,10 @@ def seed_queue_stats(store: SqliteStore) -> None:
     store.execute(
         "INSERT OR IGNORE INTO queue_stats(id, depth, soft_limit, hard_limit) VALUES (1, 0, 500, 800)"
     )
+    store.execute(
+        "INSERT OR IGNORE INTO breaker_state(id, tripped, reason, depth, tripped_at) "
+        "VALUES (1, 0, '', 0, '')"
+    )
 
 
 def bootstrap_store(store: SqliteStore, fixtures_dir: Path) -> None:

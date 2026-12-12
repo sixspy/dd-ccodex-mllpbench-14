@@ -64,4 +64,12 @@ CREATE TABLE IF NOT EXISTS queue_stats (
     soft_limit INTEGER NOT NULL DEFAULT 500,
     hard_limit INTEGER NOT NULL DEFAULT 800
 );
+
+CREATE TABLE IF NOT EXISTS breaker_state (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    tripped INTEGER NOT NULL DEFAULT 0,
+    reason TEXT NOT NULL DEFAULT '',
+    depth INTEGER NOT NULL DEFAULT 0,
+    tripped_at TEXT NOT NULL DEFAULT ''
+);
 """

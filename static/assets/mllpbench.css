@@ -195,6 +195,48 @@ th {
   color: #ffc4d0;
 }
 
+.pill.bad {
+  background: #5a1f24;
+  color: #ffb9c0;
+}
+
+.queue-banner.blown {
+  border-left-color: #d64550;
+  background: #2a1418;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.lamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  border: 1px solid var(--border);
+}
+
+.lamp-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.lamp.green .lamp-dot { background: #37d67a; box-shadow: 0 0 6px #37d67a; }
+.lamp.amber .lamp-dot { background: #f0b429; box-shadow: 0 0 6px #f0b429; }
+.lamp.red .lamp-dot { background: #d64550; box-shadow: 0 0 8px #d64550; }
+.lamp.unknown .lamp-dot { background: #6b7688; }
+.lamp.red { color: #ffb9c0; border-color: #5a1f24; }
+.lamp.green { color: #b8f0d8; }
+.lamp.amber { color: #ffe0a8; }
+.lamp.unknown { color: var(--muted); }
+
 .queue-banner {
   margin: 0.75rem 0;
   padding: 0.65rem 0.75rem;

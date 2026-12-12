@@ -50,6 +50,12 @@
     queueStats: function () {
       return request("/api/queue/stats");
     },
+    health: function () {
+      return request("/api/health");
+    },
+    queueReset: function () {
+      return request("/api/queue/reset", { method: "POST", body: "{}" });
+    },
     ingestText: function (text, facility) {
       return request("/api/ingest/text", {
         method: "POST",

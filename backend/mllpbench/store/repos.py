@@ -115,6 +115,43 @@ class QueueStatsRepo:
         )
 
 
+class BreakerRepo:
+    """入口硬熔断闸门状态（路径甲：爆深即硬断，不建缓冲草稿）。"""
+
+    def __init__(self, store: SqliteStore) -> None:
+        self.store = store
+
+    def state(self) -> dict:
+        memo = self.store.breaker_memo
+        if memo is not None:
+            return dict(memo)
+        row = self.store.fetchone("SELECT * FROM breaker_state WHERE id = 1")
+        if row is None:
+            row = {"id": 1, "tripped": 0, "reason": "", "depth": 0, "tripped_at": ""}
+        self.store.breaker_memo = dict(row)
+        return dict(row)
+
+    def is_tripped(self) -> bool:
+        return bool(self.state().get("tripped"))
+
+    def trip(self, reason: str, depth: int) -> None:
+        now = datetime.now(timezone.utc).isoformat()
+        self.store.execute(
+            "INSERT INTO breaker_state(id, tripped, reason, depth, tripped_at) VALUES (1,1,?,?,?) "
+            "ON CONFLICT(id) DO UPDATE SET tripped = 1, reason = excluded.reason, "
+            "depth = excluded.depth, tripped_at = excluded.tripped_at",
+            (reason, depth, now),
+        )
+        self.store.breaker_memo = {"id": 1, "tripped": 1, "reason": reason, "depth": depth, "tripped_at": now}
+
+    def reset(self) -> None:
+        self.store.execute(
+            "INSERT INTO breaker_state(id, tripped, reason, depth, tripped_at) VALUES (1,0,'',0,'') "
+            "ON CONFLICT(id) DO UPDATE SET tripped = 0, reason = '', depth = 0, tripped_at = ''"
+        )
+        self.store.breaker_memo = {"id": 1, "tripped": 0, "reason": "", "depth": 0, "tripped_at": ""}
+
+
 class RejectRepo:
     def __init__(self, store: SqliteStore) -> None:
         self.store = store

@@ -2,5 +2,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 data/*.sqlite
+data/*.sqlite-shm
+data/*.sqlite-wal
 *.pyc
 .env

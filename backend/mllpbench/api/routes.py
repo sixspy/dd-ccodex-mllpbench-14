@@ -20,9 +20,41 @@ from mllpbench.ledger.archive_reader import ArchiveReader
 from mllpbench.ledger.status_codes import STATUS_LABELS
 from mllpbench.router.narratives import ROUTE_NARRATIVES
 from mllpbench.router.profiles import PROFILES
+from mllpbench import settings
 from mllpbench.seg_catalog.registry import catalog_summary, list_catalog
 from mllpbench.settings import HOST_PORT, STATIC_DIR
-from mllpbench.store.repos import MessageRepo, PatientRepo, QueueStatsRepo, RejectRepo
+from mllpbench.store.repos import BreakerRepo, MessageRepo, PatientRepo, QueueStatsRepo, RejectRepo
+
+
+def queue_health(store) -> dict:
+    """队列爆深三处假绿的真值源：深度计、健康灯、落地册共用同一口径。"""
+    depth = MessageRepo(store).count_in_transit()
+    breaker = BreakerRepo(store).state()
+    tripped = bool(breaker.get("tripped"))
+    hard_limit = settings.QUEUE_HARD_LIMIT
+    soft_limit = settings.QUEUE_SOFT_LIMIT
+    hard_blown = tripped or depth >= hard_limit
+    soft_green = depth < soft_limit
+    if hard_blown:
+        lamp = "red"
+    elif not soft_green:
+        lamp = "amber"
+    else:
+        lamp = "green"
+    return {
+        "depth": depth,
+        "soft_limit": soft_limit,
+        "hard_limit": hard_limit,
+        "decode_byte_limit": settings.DECODE_BUFFER_BYTE_LIMIT,
+        "reject_budget_ms": settings.REJECT_LATENCY_BUDGET_MS,
+        "tripped": tripped,
+        "trip_reason": breaker.get("reason", ""),
+        "tripped_at": breaker.get("tripped_at", ""),
+        "hard_blown": hard_blown,
+        "soft_green": soft_green and not hard_blown,
+        "green": not hard_blown,
+        "lamp": lamp,
+    }
 
 
 class LoginBody(BaseModel):
@@ -49,7 +81,20 @@ def create_app() -> FastAPI:
 
     @app.get("/api/health")
     def health():
-        return {"ok": True, "service": "mllpbench", "port": HOST_PORT}
+        # 健康灯：爆深（熔断或在途深度越硬上限）即熄灭，不再假绿。
+        state = queue_health(get_store())
+        return {
+            "ok": state["green"],
+            "green": state["green"],
+            "lamp": state["lamp"],
+            "hard_blown": state["hard_blown"],
+            "tripped": state["tripped"],
+            "trip_reason": state["trip_reason"],
+            "depth": state["depth"],
+            "hard_limit": state["hard_limit"],
+            "service": "mllpbench",
+            "port": HOST_PORT,
+        }
 
     @app.get("/api/help")
     def help_index():
@@ -108,10 +153,22 @@ def create_app() -> FastAPI:
     def queue_stats(user: dict = Depends(require_user)):
         store = get_store()
         stats = QueueStatsRepo(store).snapshot()
-        depth = MessageRepo(store).count_in_transit()
-        stats["depth"] = depth
-        stats["soft_green"] = depth < int(stats.get("soft_limit", 500))
+        stats.update(queue_health(store))
         return stats
+
+    @app.post("/api/queue/reset")
+    def queue_reset(user: dict = Depends(require_user)):
+        # 降深核准：仅在在途深度确已回落到硬上限之下才准复归，杜绝假绿。
+        store = get_store()
+        depth = MessageRepo(store).count_in_transit()
+        if depth >= settings.QUEUE_HARD_LIMIT:
+            return {
+                "ok": False,
+                "error": f"在途深度 {depth} 仍越硬上限 {settings.QUEUE_HARD_LIMIT}，不许复归",
+                "state": queue_health(store),
+            }
+        BreakerRepo(store).reset()
+        return {"ok": True, "state": queue_health(store)}
 
     @app.get("/api/messages")
     def messages(status: str | None = None, user: dict = Depends(require_user)):

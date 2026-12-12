@@ -53,9 +53,11 @@
         <h2>入站大厅</h2>
         <p class="muted">粘贴 HL7 文本或加载样本 ORU，经 MLLP 逻辑落册。</p>
       </header>
-      <div class="queue-banner" v-if="queue">
-        在途深度：{{ queue.depth }}
-        <span :class="queue.soft_green ? 'pill ok' : 'pill warn'">软阈 {{ queue.soft_limit }}</span>
+      <div :class="queue && queue.hard_blown ? 'queue-banner blown' : 'queue-banner'" v-if="queue">
+        在途深度：{{ queue.depth }} / 硬上限 {{ queue.hard_limit }}
+        <span v-if="queue.hard_blown" class="pill bad">已熔断 · {{ queue.trip_reason }}</span>
+        <span v-else :class="queue.soft_green ? 'pill ok' : 'pill warn'">软阈 {{ queue.soft_limit }}</span>
+        <span class="muted" v-if="queue.hard_blown">落地册停增，后续字节流即刻丢弃</span>
       </div>
       <label>发送设施</label>
       <select v-model="facility">
@@ -66,9 +68,10 @@
       <label>HL7 载荷</label>
       <textarea v-model="payload" rows="12" placeholder="MSH|..."></textarea>
       <div class="actions">
-        <button :disabled="busy" @click="submit">提交入站</button>
-        <button class="secondary" :disabled="busy" @click="loadSample">注入样本 ORU</button>
+        <button :disabled="busy || (queue && queue.hard_blown)" @click="submit">提交入站</button>
+        <button class="secondary" :disabled="busy || (queue && queue.hard_blown)" @click="loadSample">注入样本 ORU</button>
       </div>
+      <p v-if="queue && queue.hard_blown" class="error">入口已硬熔断：在途爆深越限，后续字节流即刻丢弃，待降深核准后方可复归。</p>
       <div v-if="lastReport" class="report-box">
         <h3>最近报告</h3>
         <p>控制号：{{ lastReport.control_id }}</p>
